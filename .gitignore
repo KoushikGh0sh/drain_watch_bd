@@ -1,0 +1,5 @@
+/app/config.php
+/storage/uploads/*
+/tmp/
+/output/
+/release/
