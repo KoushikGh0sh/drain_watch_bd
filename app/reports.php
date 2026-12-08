@@ -45,7 +45,8 @@ function report_scope(array $user): array
         'Resident' => ['r.reporter_id = ?', [$user['user_id']]],
         'Responder' => ['EXISTS (SELECT 1 FROM report_assignment a
             WHERE a.report_id = r.report_id AND a.responder_id = ?)', [$user['user_id']]],
-        default => ['1 = 1', []],
+        'Staff' => ['1 = 1', []],
+        default => ['1 = 0', []],
     };
 }
 

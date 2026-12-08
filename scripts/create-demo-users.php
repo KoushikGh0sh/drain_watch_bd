@@ -12,36 +12,18 @@ if (strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "
 }
 
 $accounts = [
+    ['Administrator', 'admin@gmail.com', 'Staff'],
     ['Demo Resident', 'resident@example.test', 'Resident'],
     ['Demo Staff', 'staff@example.test', 'Staff'],
 ];
 
-// Fictional Dhaka demo roster. Keep the first two addresses for existing demos.
+// Five fictional response teams. Keep existing demo emails and account IDs.
 $responseTeams = [
     ['Drain Clearing Crew Alpha', 'Mirpur Drain Clearing Crew', 'Tanvir Ahmed', 'Demo Responder'],
     ['Drainage Response Team Alpha', 'Uttara Drainage Response Team', 'Nusrat Jahan', 'Second Responder'],
     ['Drain Maintenance Crew Alpha', 'Mohammadpur Drain Maintenance Crew', 'Mahmudul Hasan'],
     ['Pump Operations Team Alpha', 'Dhanmondi Pump Operations Team', 'Farzana Akter'],
     ['Canal Maintenance Crew', 'Tejgaon Canal Maintenance Crew', 'Arif Hossain'],
-    ['Waterlogging Response Team Alpha', 'Badda Waterlogging Response Team', 'Sadika Rahman'],
-    ['Stormwater Maintenance Crew', 'Banani Stormwater Maintenance Crew', 'Imran Hossain'],
-    ['Drain Inspection Team Alpha', 'Gulshan Drain Inspection Team', 'Sharmeen Sultana'],
-    ['Drain Clearing Crew Bravo', 'Khilgaon Drain Clearing Crew', 'Jahidul Islam'],
-    ['Pump Operations Team Bravo', 'Rampura Pump Operations Team', 'Maliha Chowdhury'],
-    ['Stormwater Response Team', 'Bashundhara Stormwater Response Team', 'Rashed Karim'],
-    ['Drain Maintenance Crew Bravo', 'Khilkhet Drain Maintenance Crew', 'Samia Yasmin'],
-    ['Drain Inspection Team Bravo', 'Motijheel Drain Inspection Team', 'Mehedi Hasan'],
-    ['Road Drainage Crew', 'Shahbagh Road Drainage Crew', 'Nabila Haque'],
-    ['Drain Clearing Crew Charlie', 'Lalbagh Drain Clearing Crew', 'Saiful Islam'],
-    ['Waterlogging Response Team Bravo', 'Sutrapur Waterlogging Response Team', 'Tahmina Begum'],
-    ['Drain Repair Crew', 'Jatrabari Drain Repair Crew', 'Abdullah Al Mamun'],
-    ['Canal Clearance Team', 'Demra Canal Clearance Team', 'Sharmin Akter'],
-    ['Drain Maintenance Crew Charlie', 'Basabo Drain Maintenance Crew', 'Fahim Rahman'],
-    ['Drainage Response Team Bravo', 'Kamrangirchar Drainage Response Team', 'Ishrat Jahan'],
-    ['ClearFlow Drainage Services', 'Buriganga Drainage Services', 'Mizanur Rahman'],
-    ['Shapla Civil Works', 'Sumaiya Khatun'],
-    ['Flowline Pump and Drain Services', 'Turag Pump and Drain Services', 'Kamrul Hasan'],
-    ['UrbanWorks Maintenance', 'Meghna Urban Maintenance', 'Sadia Sultana'],
 ];
 foreach ($responseTeams as $index => $team) {
     $name = $team[0];
@@ -60,6 +42,6 @@ foreach ($accounts as [$name, $email, $role]) {
         continue;
     }
     query('INSERT INTO user_account (full_name,email,password_hash,role) VALUES (?,?,?,?)',
-        [$name, $email, password_hash($password, PASSWORD_DEFAULT), $role]);
+        [$name, $email, password_hash($email === 'admin@gmail.com' ? 'admin' : ($role === 'Responder' ? 'Drainwatch' : $password), PASSWORD_DEFAULT), $role]);
     echo "Created $email ($role)\n";
 }

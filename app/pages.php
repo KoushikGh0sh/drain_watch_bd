@@ -49,8 +49,9 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
     <nav aria-label="Main navigation">
         <a href="?page=reports"><?= $user['role'] === 'Staff' ? 'Authority dashboard' : 'Dashboard' ?></a>
         <?php if ($user['role'] === 'Resident'): ?><a href="?page=new">Submit report</a><?php endif ?>
-        <?php if ($user['role'] === 'Staff'): ?><a href="?page=categories">Categories</a><a href="?page=employees">Employees</a><?php endif ?>
-        <span class="account"><?= e($user['full_name']) ?> <small><?= $user['role'] === 'Staff' ? 'Authority' : e($user['role']) ?></small></span>
+        <?php if ($user['role'] === 'Staff'): ?><a href="?page=categories">Categories</a><?php endif ?>
+        <?php if (is_admin($user)): ?><a href="?page=employees">Employees</a><a href="?page=responders">Responders</a><?php endif ?>
+        <span class="account"><?= e($user['full_name']) ?> <small><?= is_admin($user) ? 'Administrator' : ($user['role'] === 'Staff' ? 'Authority' : e($user['role'])) ?></small></span>
         <form method="post" action="?page=logout"><?= csrf() ?><button>Log out</button></form>
     </nav>
     <?php endif ?>
@@ -69,8 +70,9 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
     </aside>
     <section class="panel auth-form">
         <p class="eyebrow">DrainWatch BD</p>
-        <h1><?= match ($page) { 'register' => 'Resident registration', 'authority-login' => 'Authority sign-in', default => 'Log in' } ?></h1>
+        <h1><?= match ($page) { 'register' => 'Resident registration', 'authority-login' => 'Authority sign-in', 'responder-login' => 'Responder sign-in', default => 'Log in' } ?></h1>
         <?php if ($page === 'authority-login'): ?><p>Use your employee ID or Authority account email to sign in.</p><?php endif ?>
+        <?php if ($page === 'responder-login'): ?><p>Sign in with your response team's email to view assignments and update progress.</p><?php endif ?>
         <?php if (isset($_GET['registered'])): ?><p>Account created. Log in to continue.</p><?php endif ?>
         <form method="post" class="stack">
             <?= csrf() ?>
@@ -85,7 +87,7 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
             <button><?= $page === 'register' ? 'Create account' : 'Log in' ?></button>
         </form>
         <?php if ($page === 'login'): ?>
-            <p><a href="?page=register">Register as a resident</a> · <a href="?page=authority-login">Authority sign-in</a></p>
+            <p><a href="?page=register">Register as a resident</a> · <a href="?page=authority-login">Authority sign-in</a> · <a href="?page=responder-login">Responder sign-in</a></p>
         <?php else: ?>
             <p><a href="?page=login">Back to login</a></p>
         <?php endif ?>
@@ -99,6 +101,7 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
     if ($editing && $report['image_reference']) {
         array_unshift($currentPhotos, ['image_id' => null]);
     }
+    $removedPhotos = is_array($_POST['remove_photos'] ?? null) ? $_POST['remove_photos'] : [];
     ?>
     <section class="panel narrow">
         <h1><?= $editing ? 'Edit report #' . e($id) : 'Submit an incident' ?></h1>
@@ -120,7 +123,7 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
                         <?php $photoUrl = '?' . http_build_query(['page' => 'image', 'id' => $id, 'photo' => $photo['image_id']]); ?>
                         <label class="checkbox">
                             <img class="incident-image" alt="Incident photo <?= $index + 1 ?>" src="<?= e($photoUrl) ?>">
-                            <input type="checkbox" name="remove_photos[]" value="<?= e($photo['image_id'] ?? 'legacy') ?>" data-remove-photo> Remove photo <?= $index + 1 ?>
+                            <input type="checkbox" name="remove_photos[]" value="<?= e($photo['image_id'] ?? 'legacy') ?>" <?= in_array((string) ($photo['image_id'] ?? 'legacy'), $removedPhotos, true) ? 'checked' : '' ?> data-remove-photo> Remove photo <?= $index + 1 ?>
                         </label>
                     <?php endforeach ?>
                     </div>
@@ -154,8 +157,10 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
     </section>
 <?php elseif ($page === 'detail'): ?>
     <?php require __DIR__ . '/detail.php' ?>
-<?php elseif ($page === 'employees' && $user['role'] === 'Staff'): ?>
+<?php elseif ($page === 'employees' && is_admin($user)): ?>
     <?php require __DIR__ . '/employees.php' ?>
+<?php elseif ($page === 'responders' && is_admin($user)): ?>
+    <?php require __DIR__ . '/responders.php' ?>
 <?php elseif ($page === 'categories' && $user['role'] === 'Staff'): ?>
     <h1>Report categories</h1>
     <?php $categories = query('SELECT * FROM report_category ORDER BY category_name')->fetchAll(); ?>
@@ -169,6 +174,8 @@ if ($user && in_array($page, ['detail', 'image', 'edit', 'delete'], true)) {
             <?php if ($category['category_id'] !== ''): ?><button class="secondary" name="action" value="delete" formnovalidate>Delete if unused</button><?php endif ?></div>
         </form>
     <?php endforeach ?>
+<?php elseif ($page === 'forbidden'): ?>
+    <h1>Access restricted</h1><p><a href="?page=reports">Back to dashboard</a></p>
 <?php elseif ($page === 'missing'): ?>
     <h1>Report unavailable</h1><p><a href="?page=reports">Back to dashboard</a></p>
 <?php else: ?>

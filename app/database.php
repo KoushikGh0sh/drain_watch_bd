@@ -30,6 +30,11 @@ function query(string $sql, array $values = []): PDOStatement
     return $statement;
 }
 
+function responder_accounts(): array
+{
+    return query("SELECT user_id, full_name, email FROM user_account WHERE role = 'Responder' ORDER BY full_name")->fetchAll();
+}
+
 function transaction(callable $work): mixed
 {
     $pdo = db();

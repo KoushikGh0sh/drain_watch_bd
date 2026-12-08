@@ -7,6 +7,40 @@ require __DIR__ . '/reports.php';
 session_start(['use_strict_mode' => true, 'cookie_httponly' => true, 'cookie_samesite' => 'Lax']);
 $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 
+function is_admin(?array $user): bool
+{
+    if (!$user || $user['role'] !== 'Staff') {
+        return false;
+    }
+    $config = require __DIR__ . '/config.php';
+    $adminEmail = $config['admin_email'] ?? 'admin@gmail.com';
+    return strcasecmp($user['email'], $adminEmail) === 0;
+}
+
+function delete_member_account(int $id, string $role, array $actor): void
+{
+    if (!is_admin($actor) || !in_array($role, ['Staff', 'Responder'], true)) {
+        throw new DomainException('Only the administrator can delete member accounts.');
+    }
+    try {
+        transaction(function () use ($id, $role, $actor): void {
+            $account = query('SELECT user_id,email,role FROM user_account WHERE user_id = ? AND role = ? FOR UPDATE', [$id, $role])->fetch();
+            if (!$account) {
+                throw new DomainException('Account unavailable. It may already have been deleted.');
+            }
+            if ((int) $actor['user_id'] === $id || is_admin($account)) {
+                throw new DomainException('The administrator account cannot be deleted.');
+            }
+            query('DELETE FROM user_account WHERE user_id = ? AND role = ?', [$id, $role]);
+        });
+    } catch (PDOException $exception) {
+        if (in_array($exception->errorInfo[1] ?? null, [1217, 1451], true)) {
+            throw new DomainException('This account is linked to reports, assignments, or history and cannot be deleted.');
+        }
+        throw $exception;
+    }
+}
+
 function e(mixed $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -25,6 +59,15 @@ function field(string $key, int $max, bool $required = true): string
         throw new DomainException("Check the $key field (maximum $max characters).");
     }
     return $value;
+}
+
+function positive_id(string $value, string $label): int
+{
+    $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
+    if ($id === false) {
+        throw new DomainException('Select a valid ' . $label . '.');
+    }
+    return $id;
 }
 
 function csrf(): string
@@ -78,7 +121,7 @@ function store_image(array $file): string
     }
     $type = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
     $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png'];
-    if (!isset($extensions[$type]) || !getimagesize($file['tmp_name'])) {
+    if (!isset($extensions[$type]) || !@getimagesize($file['tmp_name'])) {
         throw new DomainException('Upload a valid JPEG or PNG image.');
     }
     $name = bin2hex(random_bytes(16)) . '.' . $extensions[$type];

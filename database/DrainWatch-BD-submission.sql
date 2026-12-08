@@ -75,17 +75,20 @@ CREATE TABLE IF NOT EXISTS report_image (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- All sample data is fictional. Photo rows illustrate attachment metadata only.
--- Password hashes are for SQL demonstration accounts with undisclosed passwords.
+-- Demo login: admin@gmail.com / admin; responder@example.test through responder5@example.test / Drainwatch.
+-- Other SQL sample accounts use DrainWatchDemo123. Passwords below are hashed.
 START TRANSACTION;
 
 INSERT INTO user_account (user_id, full_name, email, password_hash, role, created_at) VALUES
- (1, 'Ayesha Rahman', 'ayesha@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Resident', '2026-10-01 09:00:00'),
- (2, 'Tanvir Hossain', 'tanvir@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Resident', '2026-10-01 09:00:00'),
- (3, 'Nusrat Karim', 'nusrat@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Staff', '2026-10-01 09:00:00'),
- (4, 'Farhan Ahmed', 'farhan@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Staff', '2026-10-01 09:00:00'),
- (5, 'Drain Clearing Crew Alpha', 'clearing@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Responder', '2026-10-01 09:00:00'),
- (6, 'Pump Operations Team Bravo', 'pumps@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Responder', '2026-10-01 09:00:00'),
- (7, 'ClearFlow Drainage Services', 'clearflow@example.test', '$2y$10$y0glZI9q8hvMhclcsDMghuXjQBec6ZSaNxgGHi74pAYDsIJ1C1ouW', 'Responder', '2026-10-01 09:00:00');
+ (1, 'Ayesha Rahman', 'ayesha@example.test', '$2y$10$HHw/H5GSbHn7w7OymDiaUeVZbTm.zdacg.BQ97IPIeNku9ipMykaq', 'Resident', '2026-10-01 09:00:00'),
+ (2, 'Tanvir Hossain', 'tanvir@example.test', '$2y$10$HHw/H5GSbHn7w7OymDiaUeVZbTm.zdacg.BQ97IPIeNku9ipMykaq', 'Resident', '2026-10-01 09:00:00'),
+ (3, 'Administrator', 'admin@gmail.com', '$2y$10$ZL8VEea0E6r7/LfhpJxtsOQ7Xugw2wuKoo3dbHYGqU1r70l3Sf4xy', 'Staff', '2026-10-01 09:00:00'),
+ (4, 'Farhan Ahmed', 'farhan@example.test', '$2y$10$Wfho2sh/Ya/4ti1dOtwVAeDrZIQtiNZWNtpqKc53Cocs7FFn5p6Ru', 'Staff', '2026-10-01 09:00:00'),
+ (5, 'Drain Clearing Crew Alpha', 'responder@example.test', '$2y$10$jrgcwluOYRQqLMCOeSbL0.rp4.X3LR9/rxTzbkN3k/somBR6sC7li', 'Responder', '2026-10-01 09:00:00'),
+ (6, 'Drainage Response Team Alpha', 'responder2@example.test', '$2y$10$jrgcwluOYRQqLMCOeSbL0.rp4.X3LR9/rxTzbkN3k/somBR6sC7li', 'Responder', '2026-10-01 09:00:00'),
+ (7, 'Drain Maintenance Crew Alpha', 'responder3@example.test', '$2y$10$jrgcwluOYRQqLMCOeSbL0.rp4.X3LR9/rxTzbkN3k/somBR6sC7li', 'Responder', '2026-10-01 09:00:00'),
+ (8, 'Pump Operations Team Alpha', 'responder4@example.test', '$2y$10$jrgcwluOYRQqLMCOeSbL0.rp4.X3LR9/rxTzbkN3k/somBR6sC7li', 'Responder', '2026-10-01 09:00:00'),
+ (9, 'Canal Maintenance Crew', 'responder5@example.test', '$2y$10$jrgcwluOYRQqLMCOeSbL0.rp4.X3LR9/rxTzbkN3k/somBR6sC7li', 'Responder', '2026-10-01 09:00:00');
 
 INSERT INTO report_category (category_id, category_name, description) VALUES
  (1, 'Waterlogged Road', 'Standing water affecting roads or pedestrian access.'),

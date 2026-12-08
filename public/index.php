@@ -7,21 +7,31 @@ $page = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'reports';
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT) ?: 0;
 $user = null;
 $error = '';
+$loginRole = match ($page) {
+    'authority-login' => 'Staff',
+    'responder-login' => 'Responder',
+    default => null,
+};
 
 try {
     if (isset($_SESSION['user_id'])) {
-        $user = query('SELECT user_id,full_name,role FROM user_account WHERE user_id = ?', [$_SESSION['user_id']])->fetch() ?: null;
+        $user = query('SELECT user_id,full_name,email,role FROM user_account WHERE user_id = ?', [$_SESSION['user_id']])->fetch() ?: null;
     }
-    if (!$user && !in_array($page, ['register', 'authority-login'], true)) {
+    if (!$user && !in_array($page, ['register', 'authority-login', 'responder-login'], true)) {
         $page = 'login';
     }
-    if ($user && $page === 'authority-login') {
-        if ($user['role'] === 'Staff') {
+    if ($user && $loginRole !== null) {
+        if ($user['role'] === $loginRole) {
             go('?page=reports');
         }
         http_response_code(403);
-        $error = 'Log out of your current account before signing in as an authority.';
+        $error = 'Log out of your current account before switching to another role.';
         $page = 'reports';
+    }
+    if ($user && in_array($page, ['employees', 'responders'], true) && !is_admin($user)) {
+        http_response_code(403);
+        $page = 'forbidden';
+        throw new DomainException('Only the administrator can manage member accounts.');
     }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (in_array($page, ['new', 'edit'], true) && !$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
@@ -30,7 +40,7 @@ try {
         if (!hash_equals($_SESSION['csrf'], post('csrf'))) {
             throw new DomainException('Refresh the page and try again.');
         }
-        if (!$user && in_array($page, ['login', 'register', 'authority-login'], true)) {
+        if (!$user && in_array($page, ['login', 'register', 'authority-login', 'responder-login'], true)) {
             $email = strtolower(field('email', 254));
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
             if ($page === 'register') {
@@ -56,11 +66,14 @@ try {
             $account = $employeeId !== false
                 ? query("SELECT user_id,password_hash,role FROM user_account WHERE user_id = ? AND role = 'Staff'", [$employeeId])->fetch()
                 : query('SELECT user_id,password_hash,role FROM user_account WHERE email = ?', [$email])->fetch();
-            if (!$account || !password_verify($password, $account['password_hash'])
-                || ($page === 'authority-login' && $account['role'] !== 'Staff')) {
-                throw new DomainException($page === 'authority-login'
-                    ? 'Employee ID, email, or password is incorrect.'
-                    : 'Email or password is incorrect.');
+            if (!$account || $password === '' || strlen($password) > 72 || str_contains($password, "\0")
+                || !password_verify($password, $account['password_hash'])
+                || ($loginRole !== null && $account['role'] !== $loginRole)) {
+                throw new DomainException(match ($page) {
+                    'authority-login' => 'Employee ID, email, or password is incorrect.',
+                    'responder-login' => 'Response team email or password is incorrect.',
+                    default => 'Email or password is incorrect.',
+                });
             }
             session_regenerate_id(true);
             $_SESSION = ['user_id' => $account['user_id'], 'csrf' => bin2hex(random_bytes(32))];
@@ -71,7 +84,19 @@ try {
             session_destroy();
             go('?page=login');
         }
-        if ($user && $page === 'employees' && $user['role'] === 'Staff') {
+        if ($user && in_array($page, ['employees', 'responders'], true) && is_admin($user)) {
+            if (post('action') === 'delete') {
+                $accountId = filter_var(post('account_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                if ($accountId === false) {
+                    throw new DomainException('Select a valid account.');
+                }
+                delete_member_account($accountId, $page === 'responders' ? 'Responder' : 'Staff', $user);
+                $_SESSION[$page === 'responders' ? 'deleted_responder' : 'deleted_employee'] = true;
+                go('?page=' . $page);
+            }
+            if (!in_array(post('action'), ['', 'create'], true)) {
+                throw new DomainException('This action is unavailable.');
+            }
             $name = field('name', 100);
             $email = strtolower(field('email', 254));
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
@@ -79,24 +104,27 @@ try {
                 throw new DomainException('Enter a valid email and a password of 8–72 bytes.');
             }
             try {
-                query("INSERT INTO user_account (full_name,email,password_hash,role) VALUES (?,?,?,'Staff')",
-                    [$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
+                query("INSERT INTO user_account (full_name,email,password_hash,role) VALUES (?,?,?,?)",
+                    [$name, $email, password_hash($password, PASSWORD_DEFAULT), $page === 'responders' ? 'Responder' : 'Staff']);
             } catch (PDOException $exception) {
                 if (($exception->errorInfo[1] ?? null) === 1062) {
                     throw new DomainException('That email is already registered.');
                 }
                 throw $exception;
             }
-            $_SESSION['created_employee'] = (int) db()->lastInsertId();
-            go('?page=employees');
+            $_SESSION[$page === 'responders' ? 'created_responder' : 'created_employee'] = (int) db()->lastInsertId();
+            go('?page=' . $page);
         }
         if ($user && $page === 'delete' && $user['role'] === 'Resident') {
             remove_report_files(delete_resident_report($id, $user));
             go('?page=reports&deleted=1');
         }
         if ($user && in_array($page, ['new', 'edit'], true) && $user['role'] === 'Resident') {
-            $category = query('SELECT category_id FROM report_category WHERE category_id = ?', [post('category')])->fetchColumn();
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', post('incident_at'));
+            $categoryId = positive_id(post('category'), 'category');
+            $category = query('SELECT category_id FROM report_category WHERE category_id = ?', [$categoryId])->fetchColumn();
+            $incidentAt = post('incident_at');
+            $date = preg_match('/^[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $incidentAt)
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $incidentAt) : false;
             $severity = post('severity');
             if (!$category || !$date || $date->format('Y-m-d\TH:i') !== post('incident_at') || !in_array($severity, SEVERITIES, true)) {
                 throw new DomainException('Select a valid category, date and severity.');
@@ -135,14 +163,19 @@ try {
         }
         if ($user && $page === 'categories' && $user['role'] === 'Staff') {
             $action = post('action');
+            if (!in_array($action, ['save', 'delete'], true)) {
+                throw new DomainException('This action is unavailable.');
+            }
+            $categoryId = $action === 'delete' || post('category_id') !== ''
+                ? positive_id(post('category_id'), 'category') : null;
             try {
                 if ($action === 'delete') {
-                    query('DELETE FROM report_category WHERE category_id = ?', [post('category_id')]);
+                    query('DELETE FROM report_category WHERE category_id = ?', [$categoryId]);
                 } elseif ($action === 'save') {
                     $name = field('name', 100);
                     $description = field('description', 1000, false) ?: null;
-                    if (post('category_id') !== '') {
-                        query('UPDATE report_category SET category_name = ?, description = ? WHERE category_id = ?', [$name,$description,post('category_id')]);
+                    if ($categoryId !== null) {
+                        query('UPDATE report_category SET category_name = ?, description = ? WHERE category_id = ?', [$name,$description,$categoryId]);
                     } else {
                         query('INSERT INTO report_category (category_name, description) VALUES (?,?)', [$name,$description]);
                     }
@@ -150,7 +183,7 @@ try {
             } catch (PDOException $exception) {
                 $message = match ($exception->errorInfo[1] ?? null) {
                     1062 => 'That category name already exists.',
-                    1451 => 'This category is used by an incident and cannot be deleted.',
+                    1217, 1451 => 'This category is used by an incident and cannot be deleted.',
                     default => null,
                 };
                 if ($message) {

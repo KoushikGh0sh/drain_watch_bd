@@ -3,6 +3,13 @@ $assignments = query('SELECT a.*, u.full_name, staff.full_name AS assigned_by_na
     JOIN user_account u ON u.user_id = a.responder_id JOIN user_account staff ON staff.user_id = a.assigned_by
     WHERE a.report_id = ? ORDER BY a.assignment_id DESC', [$id])->fetchAll();
 $active = array_column(array_filter($assignments, fn ($assignment) => $assignment['ended_at'] === null), 'responder_id');
+$selectedResponders = $active;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === 'assign' && is_array($_POST['responders'] ?? null)) {
+    $selectedResponders = array_map('intval', array_filter($_POST['responders'],
+        fn ($value) => is_string($value) && ctype_digit($value)));
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === 'assign') {
+    $selectedResponders = [];
+}
 $closed = in_array($report['current_status'], ['Resolved','Rejected'], true);
 $photos = report_photos($id);
 if ($report['image_reference']) {
@@ -46,8 +53,8 @@ if ($report['image_reference']) {
         <fieldset><legend>Response teams and contractors</legend>
             <p>Select the teams that should handle this report, then save assignments.</p>
             <div class="responder-roster">
-                <?php foreach (query("SELECT user_id,full_name FROM user_account WHERE role = 'Responder' ORDER BY full_name") as $responder): ?>
-                    <label class="checkbox"><input type="checkbox" name="responders[]" value="<?= e($responder['user_id']) ?>" <?= in_array($responder['user_id'], $active) ? 'checked' : '' ?>> <?= e($responder['full_name']) ?></label>
+                <?php foreach (responder_accounts() as $responder): ?>
+                    <label class="checkbox"><input type="checkbox" name="responders[]" value="<?= e($responder['user_id']) ?>" <?= in_array($responder['user_id'], $selectedResponders) ? 'checked' : '' ?>> <?= e($responder['full_name']) ?></label>
                 <?php endforeach ?>
             </div>
         </fieldset>
